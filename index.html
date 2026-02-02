@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Robot Shape Drawer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&amp;family=Fredoka:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    .font-mono {
+      font-family: 'Space Mono', monospace;
+    }
+    @keyframes robot-blink {
+      0%, 90%, 100% { opacity: 1; }
+      95% { opacity: 0.3; }
+    }
+    @keyframes pulse-glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.4); }
+      50% { box-shadow: 0 0 40px rgba(99, 102, 241, 0.8); }
+    }
+    .robot-eye {
+      animation: robot-blink 3s infinite;
+    }
+    .btn-glow:hover {
+      animation: pulse-glow 1s infinite;
+    }
+    .grid-pattern {
+      background-image: 
+        linear-gradient(rgba(99, 102, 241, 0.1) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99, 102, 241, 0.1) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .command-chip {
+      transition: all 0.2s ease;
+    }
+    .command-chip:hover {
+      transform: translateY(-2px);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-slate-900 font-display overflow-auto">
+  <div id="app-wrapper" class="w-full min-h-full bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-4 md:p-6"><!-- Header -->
+   <header class="text-center mb-4">
+    <h1 id="game-title" class="text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-indigo-400 to-purple-400 mb-2">🤖 Robot Shape Drawer</h1>
+    <p id="instruction-text" class="text-indigo-300 text-sm md:text-base">Program the robot with directions to draw amazing shapes!</p>
+   </header>
+   <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-4"><!-- Control Panel -->
+    <div class="lg:col-span-1 space-y-4"><!-- Direction Buttons -->
+     <div class="bg-slate-800/80 rounded-2xl p-4 border border-indigo-500/30">
+      <h2 class="text-indigo-300 font-semibold mb-3 text-sm uppercase tracking-wide">Direction Controls</h2>
+      <div class="grid grid-cols-3 gap-2 max-w-48 mx-auto">
+       <div></div><button onclick="addCommand('UP')" class="btn-glow bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white p-3 rounded-xl font-bold transition-all" aria-label="Move Up"> ↑ </button>
+       <div></div><button onclick="addCommand('LEFT')" class="btn-glow bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white p-3 rounded-xl font-bold transition-all" aria-label="Move Left"> ← </button> <button onclick="addCommand('DOWN')" class="btn-glow bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white p-3 rounded-xl font-bold transition-all" aria-label="Move Down"> ↓ </button> <button onclick="addCommand('RIGHT')" class="btn-glow bg-gradient-to-b from-indigo-500 to-indigo-600 hover:from-indigo-400 hover:to-indigo-500 text-white p-3 rounded-xl font-bold transition-all" aria-label="Move Right"> → </button>
+      </div><!-- Step Size -->
+      <div class="mt-4"><label for="step-size" class="text-indigo-300 text-xs uppercase tracking-wide">Step Size</label> <input type="range" id="step-size" min="10" max="50" value="20" class="w-full mt-1 accent-indigo-500"> <span id="step-display" class="text-cyan-400 text-sm font-mono">20px</span>
+      </div>
+     </div><!-- Pen Controls -->
+     <div class="bg-slate-800/80 rounded-2xl p-4 border border-purple-500/30">
+      <h2 class="text-purple-300 font-semibold mb-3 text-sm uppercase tracking-wide">Pen Controls</h2>
+      <div class="flex gap-2 flex-wrap"><button onclick="addCommand('PEN_UP')" class="flex-1 bg-gradient-to-b from-purple-500 to-purple-600 hover:from-purple-400 hover:to-purple-500 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-all"> ✏️ Pen Up </button> <button onclick="addCommand('PEN_DOWN')" class="flex-1 bg-gradient-to-b from-purple-500 to-purple-600 hover:from-purple-400 hover:to-purple-500 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-all"> ✏️ Pen Down </button>
+      </div><!-- Color Picker -->
+      <div class="mt-3 flex items-center gap-3"><label for="pen-color" class="text-purple-300 text-xs uppercase tracking-wide">Color</label> <input type="color" id="pen-color" value="#06b6d4" class="w-10 h-10 rounded-lg cursor-pointer border-2 border-purple-500/50"> <button onclick="addCommand('COLOR')" class="bg-purple-600/50 hover:bg-purple-500/50 text-purple-200 px-3 py-2 rounded-lg text-sm transition-all"> Set Color </button>
+      </div>
+     </div><!-- Command Queue -->
+     <div class="bg-slate-800/80 rounded-2xl p-4 border border-cyan-500/30">
+      <div class="flex justify-between items-center mb-3">
+       <h2 class="text-cyan-300 font-semibold text-sm uppercase tracking-wide">Command Queue</h2><span id="command-count" class="text-cyan-400 text-xs font-mono bg-cyan-500/20 px-2 py-1 rounded-full">0 commands</span>
+      </div>
+      <div id="command-queue" class="min-h-24 max-h-40 overflow-y-auto bg-slate-900/50 rounded-xl p-2 flex flex-wrap gap-1 content-start"><span class="text-slate-500 text-sm italic">No commands yet...</span>
+      </div>
+      <div class="mt-3 flex gap-2"><button onclick="undoCommand()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-slate-300 px-3 py-2 rounded-xl text-sm font-semibold transition-all"> ↩️ Undo </button> <button onclick="clearCommands()" class="flex-1 bg-red-600/80 hover:bg-red-500 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-all"> 🗑️ Clear </button>
+      </div>
+     </div><!-- Action Buttons -->
+     <div class="flex gap-2"><button onclick="runProgram()" class="flex-1 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white px-4 py-3 rounded-xl font-bold text-lg transition-all shadow-lg shadow-emerald-500/30"> ▶️ Run </button> <button onclick="resetCanvas()" class="bg-slate-700 hover:bg-slate-600 text-slate-300 px-4 py-3 rounded-xl font-semibold transition-all"> 🔄 Reset </button>
+     </div><!-- Shape Presets -->
+     <div class="bg-slate-800/80 rounded-2xl p-4 border border-amber-500/30">
+      <h2 class="text-amber-300 font-semibold mb-3 text-sm uppercase tracking-wide">Quick Shapes</h2>
+      <div class="grid grid-cols-2 gap-2"><button onclick="loadPreset('square')" class="bg-gradient-to-b from-amber-500/80 to-amber-600/80 hover:from-amber-400 hover:to-amber-500 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-all"> ⬜ Square </button> <button onclick="loadPreset('triangle')" class="bg-gradient-to-b from-amber-500/80 to-amber-600/80 hover:from-amber-400 hover:to-amber-500 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-all"> 🔺 Triangle </button> <button onclick="loadPreset('stairs')" class="bg-gradient-to-b from-amber-500/80 to-amber-600/80 hover:from-amber-400 hover:to-amber-500 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-all"> 📶 Stairs </button> <button onclick="loadPreset('zigzag')" class="bg-gradient-to-b from-amber-500/80 to-amber-600/80 hover:from-amber-400 hover:to-amber-500 text-white px-3 py-2 rounded-xl text-sm font-semibold transition-all"> ⚡ Zigzag </button>
+      </div>
+     </div>
+    </div><!-- Canvas Area -->
+    <div class="lg:col-span-2">
+     <div class="bg-slate-800/80 rounded-2xl p-4 border border-slate-600/50">
+      <div class="relative">
+       <canvas id="drawing-canvas" class="w-full bg-slate-950 rounded-xl grid-pattern border-2 border-indigo-500/30" style="aspect-ratio: 4/3;"></canvas><!-- Robot SVG -->
+       <div id="robot" class="absolute transition-all duration-300 ease-out pointer-events-none" style="width: 40px; height: 40px;">
+        <svg viewbox="0 0 40 40" class="w-full h-full drop-shadow-lg"><!-- Robot Body --> <rect x="8" y="14" width="24" height="20" rx="4" fill="#6366f1" stroke="#818cf8" stroke-width="2" /> <!-- Robot Head --> <rect x="10" y="4" width="20" height="14" rx="3" fill="#818cf8" stroke="#a5b4fc" stroke-width="1.5" /> <!-- Eyes --> <circle cx="15" cy="10" r="3" fill="#0f172a" class="robot-eye" /> <circle cx="25" cy="10" r="3" fill="#0f172a" class="robot-eye" /> <circle cx="15" cy="9" r="1" fill="#06b6d4" /> <circle cx="25" cy="9" r="1" fill="#06b6d4" /> <!-- Antenna --> <line x1="20" y1="4" x2="20" y2="0" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" /> <circle cx="20" cy="0" r="2" fill="#f59e0b" /> <!-- Wheels --> <circle cx="12" cy="36" r="4" fill="#334155" stroke="#475569" stroke-width="1" /> <circle cx="28" cy="36" r="4" fill="#334155" stroke="#475569" stroke-width="1" />
+        </svg><!-- Pen Indicator -->
+        <div id="pen-indicator" class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-cyan-400 shadow-lg shadow-cyan-400/50"></div>
+       </div>
+      </div><!-- Status Bar -->
+      <div class="mt-3 flex justify-between items-center text-sm">
+       <div class="flex items-center gap-4"><span class="text-slate-400">Position: <span id="pos-display" class="text-cyan-400 font-mono">X: 200, Y: 150</span></span> <span class="text-slate-400">Pen: <span id="pen-status" class="text-emerald-400 font-semibold">DOWN</span></span>
+       </div>
+       <div id="run-status" class="text-slate-400">
+        Ready
+       </div>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Default configuration
+    const defaultConfig = {
+      game_title: '🤖 Robot Shape Drawer',
+      instruction_text: 'Program the robot with directions to draw amazing shapes!'
+    };
+
+    // Game state
+    let commands = [];
+    let robotX = 200;
+    let robotY = 150;
+    let penDown = true;
+    let penColor = '#06b6d4';
+    let stepSize = 20;
+    let isRunning = false;
+    let canvas, ctx;
+
+    // Initialize canvas
+    function initCanvas() {
+      canvas = document.getElementById('drawing-canvas');
+      const container = canvas.parentElement;
+      canvas.width = container.clientWidth - 8;
+      canvas.height = (container.clientWidth - 8) * 0.75;
+      ctx = canvas.getContext('2d');
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 3;
+      
+      // Set initial robot position to center
+      robotX = canvas.width / 2;
+      robotY = canvas.height / 2;
+      updateRobotPosition();
+    }
+
+    // Update robot visual position
+    function updateRobotPosition() {
+      const robot = document.getElementById('robot');
+      const canvasRect = canvas.getBoundingClientRect();
+      const containerRect = canvas.parentElement.getBoundingClientRect();
+      
+      const offsetX = canvasRect.left - containerRect.left;
+      const offsetY = canvasRect.top - containerRect.top;
+      
+      robot.style.left = (offsetX + (robotX / canvas.width) * canvasRect.width - 20) + 'px';
+      robot.style.top = (offsetY + (robotY / canvas.height) * canvasRect.height - 20) + 'px';
+      
+      document.getElementById('pos-display').textContent = `X: ${Math.round(robotX)}, Y: ${Math.round(robotY)}`;
+    }
+
+    // Update pen status display
+    function updatePenStatus() {
+      const indicator = document.getElementById('pen-indicator');
+      const status = document.getElementById('pen-status');
+      
+      if (penDown) {
+        indicator.style.backgroundColor = penColor;
+        indicator.style.boxShadow = `0 0 10px ${penColor}`;
+        status.textContent = 'DOWN';
+        status.className = 'text-emerald-400 font-semibold';
+      } else {
+        indicator.style.backgroundColor = '#475569';
+        indicator.style.boxShadow = 'none';
+        status.textContent = 'UP';
+        status.className = 'text-slate-400 font-semibold';
+      }
+    }
+
+    // Add command to queue
+    function addCommand(cmd) {
+      if (isRunning) return;
+      
+      let commandObj = { type: cmd, step: stepSize };
+      
+      if (cmd === 'COLOR') {
+        commandObj.color = document.getElementById('pen-color').value;
+      }
+      
+      commands.push(commandObj);
+      updateCommandQueue();
+    }
+
+    // Update command queue display
+    function updateCommandQueue() {
+      const queue = document.getElementById('command-queue');
+      const count = document.getElementById('command-count');
+      
+      if (commands.length === 0) {
+        queue.innerHTML = '<span class="text-slate-500 text-sm italic">No commands yet...</span>';
+      } else {
+        queue.innerHTML = commands.map((cmd, i) => {
+          let label = '';
+          let color = '';
+          
+          switch(cmd.type) {
+            case 'UP': label = '↑'; color = 'bg-indigo-500'; break;
+            case 'DOWN': label = '↓'; color = 'bg-indigo-500'; break;
+            case 'LEFT': label = '←'; color = 'bg-indigo-500'; break;
+            case 'RIGHT': label = '→'; color = 'bg-indigo-500'; break;
+            case 'PEN_UP': label = '✏️↑'; color = 'bg-purple-500'; break;
+            case 'PEN_DOWN': label = '✏️↓'; color = 'bg-purple-500'; break;
+            case 'COLOR': label = '🎨'; color = 'bg-purple-500'; break;
+          }
+          
+          return `<span class="command-chip ${color} text-white px-2 py-1 rounded-md text-xs font-mono cursor-pointer" onclick="removeCommand(${i})" title="Click to remove">${label}</span>`;
+        }).join('');
+      }
+      
+      count.textContent = `${commands.length} command${commands.length !== 1 ? 's' : ''}`;
+    }
+
+    // Remove specific command
+    function removeCommand(index) {
+      if (isRunning) return;
+      commands.splice(index, 1);
+      updateCommandQueue();
+    }
+
+    // Undo last command
+    function undoCommand() {
+      if (isRunning || commands.length === 0) return;
+      commands.pop();
+      updateCommandQueue();
+    }
+
+    // Clear all commands
+    function clearCommands() {
+      if (isRunning) return;
+      commands = [];
+      updateCommandQueue();
+    }
+
+    // Run the program
+    async function runProgram() {
+      if (isRunning || commands.length === 0) return;
+      
+      isRunning = true;
+      document.getElementById('run-status').textContent = 'Running...';
+      document.getElementById('run-status').className = 'text-emerald-400 animate-pulse';
+      
+      for (let i = 0; i < commands.length; i++) {
+        const cmd = commands[i];
+        await executeCommand(cmd);
+        await sleep(200);
+      }
+      
+      isRunning = false;
+      document.getElementById('run-status').textContent = 'Complete!';
+      document.getElementById('run-status').className = 'text-cyan-400';
+      
+      setTimeout(() => {
+        document.getElementById('run-status').textContent = 'Ready';
+        document.getElementById('run-status').className = 'text-slate-400';
+      }, 2000);
+    }
+
+    // Execute single command
+    async function executeCommand(cmd) {
+      const startX = robotX;
+      const startY = robotY;
+      
+      switch(cmd.type) {
+        case 'UP':
+          robotY = Math.max(20, robotY - cmd.step);
+          break;
+        case 'DOWN':
+          robotY = Math.min(canvas.height - 20, robotY + cmd.step);
+          break;
+        case 'LEFT':
+          robotX = Math.max(20, robotX - cmd.step);
+          break;
+        case 'RIGHT':
+          robotX = Math.min(canvas.width - 20, robotX + cmd.step);
+          break;
+        case 'PEN_UP':
+          penDown = false;
+          updatePenStatus();
+          return;
+        case 'PEN_DOWN':
+          penDown = true;
+          updatePenStatus();
+          return;
+        case 'COLOR':
+          penColor = cmd.color;
+          updatePenStatus();
+          return;
+      }
+      
+      // Draw line if pen is down
+      if (penDown) {
+        ctx.strokeStyle = penColor;
+        ctx.beginPath();
+        ctx.moveTo(startX, startY);
+        ctx.lineTo(robotX, robotY);
+        ctx.stroke();
+      }
+      
+      updateRobotPosition();
+    }
+
+    // Reset canvas
+    function resetCanvas() {
+      if (isRunning) return;
+      
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      robotX = canvas.width / 2;
+      robotY = canvas.height / 2;
+      penDown = true;
+      penColor = '#06b6d4';
+      document.getElementById('pen-color').value = penColor;
+      updateRobotPosition();
+      updatePenStatus();
+    }
+
+    // Load shape presets
+    function loadPreset(shape) {
+      if (isRunning) return;
+      
+      commands = [];
+      const s = stepSize;
+      
+      switch(shape) {
+        case 'square':
+          commands = [
+            { type: 'PEN_DOWN' },
+            { type: 'RIGHT', step: s * 3 },
+            { type: 'DOWN', step: s * 3 },
+            { type: 'LEFT', step: s * 3 },
+            { type: 'UP', step: s * 3 }
+          ];
+          break;
+        case 'triangle':
+          commands = [
+            { type: 'PEN_DOWN' },
+            { type: 'RIGHT', step: s * 2 },
+            { type: 'UP', step: s * 2 },
+            { type: 'RIGHT', step: s * 2 },
+            { type: 'DOWN', step: s * 2 },
+            { type: 'LEFT', step: s * 4 }
+          ];
+          break;
+        case 'stairs':
+          commands = [
+            { type: 'PEN_DOWN' },
+            { type: 'RIGHT', step: s },
+            { type: 'DOWN', step: s },
+            { type: 'RIGHT', step: s },
+            { type: 'DOWN', step: s },
+            { type: 'RIGHT', step: s },
+            { type: 'DOWN', step: s },
+            { type: 'RIGHT', step: s }
+          ];
+          break;
+        case 'zigzag':
+          commands = [
+            { type: 'PEN_DOWN' },
+            { type: 'RIGHT', step: s },
+            { type: 'DOWN', step: s * 2 },
+            { type: 'RIGHT', step: s },
+            { type: 'UP', step: s * 2 },
+            { type: 'RIGHT', step: s },
+            { type: 'DOWN', step: s * 2 },
+            { type: 'RIGHT', step: s }
+          ];
+          break;
+      }
+      
+      updateCommandQueue();
+    }
+
+    // Utility sleep function
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Step size slider handler
+    document.getElementById('step-size').addEventListener('input', function(e) {
+      stepSize = parseInt(e.target.value);
+      document.getElementById('step-display').textContent = stepSize + 'px';
+    });
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+      const oldWidth = canvas.width;
+      const oldHeight = canvas.height;
+      
+      // Save current drawing
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      
+      initCanvas();
+      
+      // Scale robot position
+      robotX = (robotX / oldWidth) * canvas.width;
+      robotY = (robotY / oldHeight) * canvas.height;
+      
+      // Restore drawing (scaled)
+      ctx.putImageData(imageData, 0, 0);
+      updateRobotPosition();
+    });
+
+    // Element SDK integration
+    function onConfigChange(config) {
+      document.getElementById('game-title').textContent = config.game_title || defaultConfig.game_title;
+      document.getElementById('instruction-text').textContent = config.instruction_text || defaultConfig.instruction_text;
+    }
+
+    function mapToCapabilities(config) {
+      return {
+        recolorables: [],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      };
+    }
+
+    function mapToEditPanelValues(config) {
+      return new Map([
+        ['game_title', config.game_title || defaultConfig.game_title],
+        ['instruction_text', config.instruction_text || defaultConfig.instruction_text]
+      ]);
+    }
+
+    // Initialize
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    }
+
+    // Start the game
+    document.addEventListener('DOMContentLoaded', initCanvas);
+    setTimeout(initCanvas, 100);
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c6c9e0211927951',t:'MTc2OTg5ODI0NS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
